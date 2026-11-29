@@ -1,0 +1,2069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#065f46" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mera Hisab" />
+  <title>Mera Hisab — Personal Finance Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f6f4;
+      --surface: #ffffff;
+      --surface-2: #f8faf9;
+      --border: #e2e8e5;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #065f46;
+      --primary-light: #059669;
+      --primary-soft: #ecfdf5;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --info: #1d4ed8;
+      --info-soft: #eff6ff;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      --shadow-lg: 0 12px 30px rgba(15, 23, 42, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Layout */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 256px;
+      background: #064e3b;
+      color: #ecfdf5;
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 40;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 10px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      margin-bottom: 16px;
+    }
+    .brand-icon {
+      width: 42px; height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #10b981, #34d399);
+      color: #022c22;
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 20px;
+      flex-shrink: 0;
+    }
+    .brand h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+    .brand p { font-size: 11px; color: #a7f3d0; }
+
+    .nav-list { display: flex; flex-direction: column; gap: 5px; flex: 1; }
+    .nav-btn {
+      display: flex; align-items: center; gap: 12px;
+      width: 100%; border: none; background: transparent;
+      color: #d1fae5; font-size: 14px; font-weight: 600;
+      padding: 11px 14px; border-radius: 12px; cursor: pointer;
+      text-align: left; transition: all 0.18s ease;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.09); color: #fff; }
+    .nav-btn.active { background: #10b981; color: #022c22; font-weight: 700; }
+    .nav-icon { font-size: 18px; width: 22px; text-align: center; }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 12px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 12px;
+      font-size: 12px;
+      color: #a7f3d0;
+    }
+    .sidebar-footer strong { color: #fff; display: block; font-size: 13px; }
+
+    .main {
+      flex: 1;
+      margin-left: 256px;
+      padding: 24px 28px 40px;
+      max-width: 1440px;
+    }
+
+    /* Mobile top & bottom nav */
+    .mobile-header {
+      display: none;
+      position: sticky; top: 0; z-index: 35;
+      background: #064e3b; color: #fff;
+      padding: 14px 16px;
+      align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    }
+    .mobile-bottom-nav {
+      display: none;
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 45;
+      background: #fff; border-top: 1px solid var(--border);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+      grid-template-columns: repeat(6, 1fr);
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+    }
+    .mnav-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; border: none; background: transparent;
+      color: var(--text-muted); font-size: 10px; font-weight: 600;
+      padding: 4px 2px; cursor: pointer;
+    }
+    .mnav-btn span.ico { font-size: 18px; line-height: 1.1; }
+    .mnav-btn.active { color: var(--primary); font-weight: 700; }
+
+    /* Top bar inside main */
+    .page-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 20px;
+    }
+    .page-title h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+    .page-title p { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      border: 1px solid transparent; border-radius: var(--radius-sm);
+      padding: 9px 15px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease; text-decoration: none; white-space: nowrap;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #047857; }
+    .btn-success { background: #059669; color: #fff; }
+    .btn-success:hover { background: #047857; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-info { background: var(--info); color: #fff; }
+    .btn-warn { background: var(--warn); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-outline:hover { background: var(--surface-2); border-color: #cbd5e1; }
+    .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 8px; }
+    .btn-xs { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
+
+    .quick-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* Cards & Grids */
+    .grid { display: grid; gap: 16px; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 14px;
+    }
+    .card-title { font-size: 15px; font-weight: 700; color: var(--text); }
+
+    /* Hero Total Balance Card */
+    .hero-card {
+      background: linear-gradient(135deg, #064e3b 0%, #047857 60%, #059669 100%);
+      color: #fff;
+      border: none;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-card::after {
+      content: "";
+      position: absolute; right: -40px; top: -40px;
+      width: 180px; height: 180px; border-radius: 50%;
+      background: rgba(255,255,255,0.07);
+      pointer-events: none;
+    }
+    .hero-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #a7f3d0; font-weight: 600; }
+    .hero-amount { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; margin: 4px 0 12px; }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: #d1fae5; }
+    .hero-pill { background: rgba(255,255,255,0.14); padding: 4px 10px; border-radius: 999px; }
+
+    /* Account Card */
+    .acc-card {
+      display: flex; flex-direction: column; justify-content: space-between;
+      border-left: 4px solid var(--primary);
+    }
+    .acc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .acc-name { font-weight: 700; font-size: 15px; }
+    .acc-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-muted); font-weight: 600; }
+    .acc-bal { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+    .acc-sub { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+
+    /* KPI Card */
+    .kpi-card { display: flex; flex-direction: column; gap: 4px; }
+    .kpi-label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .kpi-val { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 11.5px; color: var(--text-muted); }
+    .text-green { color: #059669; }
+    .text-red { color: #dc2626; }
+    .text-blue { color: #1d4ed8; }
+    .text-amber { color: #d97706; }
+
+    /* Category progress bars */
+    .cat-row { margin-bottom: 12px; }
+    .cat-row:last-child { margin-bottom: 0; }
+    .cat-row-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    .cat-row-name { font-weight: 600; }
+    .cat-bar-bg { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .cat-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #059669, #10b981); transition: width 0.3s ease; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    }
+    .badge-expense { background: var(--danger-soft); color: var(--danger); }
+    .badge-income { background: var(--primary-soft); color: var(--primary-light); }
+    .badge-deposit { background: var(--info-soft); color: var(--info); }
+    .badge-transfer { background: var(--warn-soft); color: var(--warn); }
+    .badge-pending { background: var(--warn-soft); color: var(--warn); }
+    .badge-paid { background: var(--primary-soft); color: var(--primary-light); }
+
+    /* Tables */
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th {
+      text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--text-muted); font-weight: 700;
+      padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2);
+      white-space: nowrap;
+    }
+    td { padding: 11px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    tr:hover td { background: #f8fafc; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+
+    /* Forms & Filters */
+    .filter-bar {
+      display: flex; flex-wrap: wrap; gap: 10px;
+      margin-bottom: 16px; align-items: center;
+    }
+    input, select, textarea {
+      font-family: inherit; font-size: 14px; color: var(--text);
+      background: #fff; border: 1px solid #cbd5e1; border-radius: var(--radius-sm);
+      padding: 9px 12px; outline: none; transition: border-color 0.15s ease;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12); }
+    .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .form-group label { font-size: 12.5px; font-weight: 700; color: #334155; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    /* Tabs */
+    .tab-section { display: none; }
+    .tab-section.active { display: block; animation: fadeIn 0.18s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center;
+      z-index: 100; padding: 16px; backdrop-filter: blur(2px);
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 18px; width: 100%; max-width: 520px;
+      max-height: 92vh; overflow-y: auto; box-shadow: var(--shadow-lg);
+      padding: 22px;
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+    .modal-head h3 { font-size: 18px; font-weight: 800; }
+    .icon-close {
+      width: 32px; height: 32px; border-radius: 8px; border: none;
+      background: var(--surface-2); font-size: 18px; cursor: pointer; color: var(--text-muted);
+    }
+
+    /* Type switcher inside modal */
+    .type-tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      background: var(--surface-2); padding: 4px; border-radius: 12px; margin-bottom: 14px;
+    }
+    .type-tab {
+      border: none; background: transparent; padding: 8px 6px; border-radius: 9px;
+      font-size: 12.5px; font-weight: 700; cursor: pointer; color: var(--text-muted);
+    }
+    .type-tab.active-expense { background: var(--danger); color: #fff; }
+    .type-tab.active-income { background: var(--primary-light); color: #fff; }
+    .type-tab.active-deposit { background: var(--info); color: #fff; }
+    .type-tab.active-transfer { background: var(--warn); color: #fff; }
+
+    /* Receipt Gallery */
+    .receipt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+    .receipt-card {
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff; cursor: pointer;
+    }
+    .receipt-card img { width: 100%; height: 130px; object-fit: cover; display: block; background: #f1f5f9; }
+    .receipt-info { padding: 8px 10px; font-size: 12px; }
+    .receipt-info strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Charts */
+    .chart-box { position: relative; height: 280px; width: 100%; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 200;
+      background: #0f172a; color: #fff; padding: 12px 18px; border-radius: 12px;
+      font-size: 13.5px; font-weight: 600; box-shadow: var(--shadow-lg);
+      opacity: 0; transform: translateY(12px); pointer-events: none; transition: all 0.22s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* PIN Lock Screen */
+    .pin-overlay {
+      position: fixed; inset: 0; z-index: 300;
+      background: linear-gradient(135deg, #022c22, #065f46);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .pin-overlay.open { display: flex; }
+    .pin-box {
+      background: #fff; border-radius: 22px; padding: 28px 24px;
+      width: 100%; max-width: 340px; text-align: center; box-shadow: var(--shadow-lg);
+    }
+    .pin-dots { display: flex; justify-content: center; gap: 14px; margin: 18px 0 22px; }
+    .pin-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #cbd5e1; transition: all 0.15s; }
+    .pin-dot.filled { background: var(--primary); border-color: var(--primary); }
+    .pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .pin-key {
+      height: 52px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface-2); font-size: 20px; font-weight: 700; cursor: pointer;
+    }
+    .pin-key:active { background: #d1fae5; }
+
+    /* Empty state */
+    .empty-state { text-align: center; padding: 32px 16px; color: var(--text-muted); font-size: 14px; }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .mobile-header { display: flex; }
+      .mobile-bottom-nav { display: grid; }
+      .main { margin-left: 0; padding: 14px 14px 86px; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      .form-row { grid-template-columns: 1fr; }
+      .hero-amount { font-size: 28px; }
+      .page-title h2 { font-size: 20px; }
+      .toast { bottom: 78px; right: 14px; left: 14px; text-align: center; }
+    }
+
+    /* Print fallback stylesheet */
+    @media print {
+      body { background: #fff; }
+      .sidebar, .mobile-header, .mobile-bottom-nav, .no-print, .modal-backdrop, .toast, .pin-overlay { display: none !important; }
+      .main { margin: 0; padding: 0; max-width: 100%; }
+      #printReportArea { display: block !important; }
+      .tab-section { display: none !important; }
+    }
+    #printReportArea { display: none; padding: 16px; font-family: Arial, sans-serif; color: #111; }
+  </style>
+</head>
+<body>
+
+<!-- PIN Lock Overlay -->
+<div id="pinOverlay" class="pin-overlay">
+  <div class="pin-box">
+    <div style="font-size:32px;margin-bottom:6px;">🔒</div>
+    <h3 style="font-size:20px;font-weight:800;">Mera Hisab Locked</h3>
+    <p style="font-size:13px;color:#64748b;margin-top:4px;">Apna 4-digit PIN enter karein</p>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+    </div>
+    <p id="pinError" style="color:#dc2626;font-size:12.5px;min-height:18px;margin-bottom:8px;font-weight:600;"></p>
+    <div class="pin-pad">
+      <button class="pin-key" onclick="pinPress('1')">1</button>
+      <button class="pin-key" onclick="pinPress('2')">2</button>
+      <button class="pin-key" onclick="pinPress('3')">3</button>
+      <button class="pin-key" onclick="pinPress('4')">4</button>
+      <button class="pin-key" onclick="pinPress('5')">5</button>
+      <button class="pin-key" onclick="pinPress('6')">6</button>
+      <button class="pin-key" onclick="pinPress('7')">7</button>
+      <button class="pin-key" onclick="pinPress('8')">8</button>
+      <button class="pin-key" onclick="pinPress('9')">9</button>
+      <button class="pin-key" style="font-size:13px;" onclick="pinClear()">Clear</button>
+      <button class="pin-key" onclick="pinPress('0')">0</button>
+      <button class="pin-key" onclick="pinBack()">⌫</button>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile Header -->
+<header class="mobile-header">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <div class="brand-icon" style="width:34px;height:34px;font-size:16px;">₹</div>
+    <div>
+      <div style="font-weight:800;font-size:16px;line-height:1.1;">Mera Hisab</div>
+      <div id="mobileUserSub" style="font-size:11px;color:#a7f3d0;">Abu Talha Aftab</div>
+    </div>
+  </div>
+  <button class="btn btn-sm" style="background:#10b981;color:#022c22;" onclick="openTxModal('expense')">+ Add Entry</button>
+</header>
+
+<div class="app-shell">
+  <!-- Desktop Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">₹</div>
+      <div>
+        <h1>Mera Hisab</h1>
+        <p>Personal Finance Tracker</p>
+      </div>
+    </div>
+    <nav class="nav-list">
+      <button class="nav-btn active" data-tab="dashboard" onclick="switchTab('dashboard')"><span class="nav-icon">🏠</span> Dashboard</button>
+      <button class="nav-btn" data-tab="transactions" onclick="switchTab('transactions')"><span class="nav-icon">📒</span> Hisab Ledger</button>
+      <button class="nav-btn" data-tab="bills" onclick="switchTab('bills')"><span class="nav-icon">🧾</span> Bills & Receipts</button>
+      <button class="nav-btn" data-tab="analytics" onclick="switchTab('analytics')"><span class="nav-icon">📊</span> Poore Saal Ka Hisab</button>
+      <button class="nav-btn" data-tab="reports" onclick="switchTab('reports')"><span class="nav-icon">📄</span> PDF Reports</button>
+      <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')"><span class="nav-icon">⚙️</span> Accounts & Backup</button>
+    </nav>
+    <div class="sidebar-footer">
+      <strong id="sideUserName">Abu Talha Aftab</strong>
+      <span id="sideUserMeta">Daura Sharif • 7236940878</span>
+      <div style="margin-top:8px;font-size:11px;opacity:0.85;">Auto-saved locally on device</div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main">
+
+    <!-- 1. DASHBOARD -->
+    <section id="tab-dashboard" class="tab-section active">
+      <div class="page-header">
+        <div class="page-title">
+          <h2>Dashboard Overview</h2>
+          <p id="dashSubtitle">Real-time bank balances, kharch & kamai summary</p>
+        </div>
+        <div class="quick-actions">
+          <button class="btn btn-danger" onclick="openTxModal('expense')">− Kharch (Expense)</button>
+          <button class="btn btn-success" onclick="openTxModal('income')">+ Kamai (Income)</button>
+          <button class="btn btn-info" onclick="openTxModal('deposit')">+ Bank Deposit</button>
+          <button class="btn btn-outline" onclick="openTxModal('transfer')">⇄ Transfer</button>
+        </div>
+      </div>
+
+      <!-- Hero Balance + Accounts -->
+      <div class="grid grid-4" style="margin-bottom:16px;">
+        <div class="card hero-card">
+          <div class="hero-label">Total Live Balance</div>
+          <div class="hero-amount" id="dashTotalBalance">₹0</div>
+          <div class="hero-meta">
+            <span class="hero-pill" id="dashOpeningPill">Opening: ₹0</span>
+            <span class="hero-pill" id="dashTxCountPill">0 Entries</span>
+          </div>
+        </div>
+        <div id="dashAccountsWrap" style="display:contents;"></div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="grid grid-4" style="margin-bottom:18px;">
+        <div class="card kpi-card">
+          <div class="kpi-label">Total Kamai / Received</div>
+          <div class="kpi-val text-green" id="kpiTotalIncome">₹0</div>
+          <div class="kpi-sub">Cashback, Family, Wazifa & Income</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">Total Kharch (Expenses)</div>
+          <div class="kpi-val text-red" id="kpiTotalExpense">₹0</div>
+          <div class="kpi-sub">Auto-deducted from accounts</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">Additional Deposits</div>
+          <div class="kpi-val text-blue" id="kpiTotalDeposit">₹0</div>
+          <div class="kpi-sub">Tracked separately from income</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">Total Available Pool</div>
+          <div class="kpi-val" id="kpiTotalAvailable">₹0</div>
+          <div class="kpi-sub">Opening + Kamai + Deposits</div>
+        </div>
+      </div>
+
+      <!-- Category Breakdown + Recent Transactions -->
+      <div class="grid grid-2" style="margin-bottom:18px;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Kharch Category Breakdown</div>
+            <button class="btn btn-xs btn-outline" onclick="switchTab('analytics')">Yearly View →</button>
+          </div>
+          <div id="dashCatBreakdown"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Pending Bills Reminder</div>
+            <button class="btn btn-xs btn-outline" onclick="switchTab('bills')">All Bills →</button>
+          </div>
+          <div id="dashPendingBills"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Recent Transactions</div>
+          <button class="btn btn-xs btn-outline" onclick="switchTab('transactions')">Full Ledger →</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Category & Note</th>
+                <th>Account</th>
+                <th class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="dashRecentTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. TRANSACTIONS LEDGER -->
+    <section id="tab-transactions" class="tab-section">
+      <div class="page-header">
+        <div class="page-title">
+          <h2>Hisab Ledger (All Transactions)</h2>
+          <p>Har entry add, edit ya delete karne par account balance turant update hota hai</p>
+        </div>
+        <div class="quick-actions">
+          <button class="btn btn-primary" onclick="openTxModal('expense')">+ New Entry</button>
+          <button class="btn btn-outline" onclick="exportCSV()">⬇ Export CSV</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="filter-bar">
+          <input type="text" id="filterSearch" placeholder="Search note or category..." oninput="renderLedger()" style="flex:1;min-width:180px;" />
+          <select id="filterType" onchange="renderLedger()">
+            <option value="all">All Types</option>
+            <option value="expense">Kharch (Expense)</option>
+            <option value="income">Kamai (Income)</option>
+            <option value="deposit">Bank Deposit</option>
+            <option value="transfer">Transfer</option>
+          </select>
+          <select id="filterAccount" onchange="renderLedger()"></select>
+          <select id="filterMonth" onchange="renderLedger()">
+            <option value="all">All Months</option>
+            <option value="01">January</option><option value="02">February</option><option value="03">March</option>
+            <option value="04">April</option><option value="05">May</option><option value="06">June</option>
+            <option value="07">July</option><option value="08">August</option><option value="09">September</option>
+            <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+          </select>
+          <select id="filterYear" onchange="renderLedger()"></select>
+          <button class="btn btn-sm btn-outline" onclick="resetFilters()">Reset</button>
+        </div>
+
+        <div id="ledgerFilterSummary" style="display:flex;flex-wrap:wrap;gap:14px;padding:10px 12px;background:var(--surface-2);border-radius:10px;margin-bottom:14px;font-size:13px;"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Category</th>
+                <th>Note / Bill</th>
+                <th>Account</th>
+                <th class="num">Amount</th>
+                <th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. BILLS & RECEIPTS -->
+    <section id="tab-bills" class="tab-section">
+      <div class="page-header">
+        <div class="page-title">
+          <h2>Bills & Receipts</h2>
+          <p>Pending bills track karein — "Pay Now" dabate hi bank se paise kat kar Expense me save honge</p>
+        </div>
+        <button class="btn btn-primary" onclick="openBillModal()">+ Add New Bill</button>
+      </div>
+
+      <div class="grid grid-3" style="margin-bottom:16px;">
+        <div class="card kpi-card">
+          <div class="kpi-label">Pending Bills Count</div>
+          <div class="kpi-val text-amber" id="billPendingCount">0</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">Pending Amount Due</div>
+          <div class="kpi-val text-red" id="billPendingAmount">₹0</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">Paid Bills Total</div>
+          <div class="kpi-val text-green" id="billPaidAmount">₹0</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-header">
+          <div class="card-title">Bills List</div>
+          <select id="billStatusFilter" onchange="renderBills()" style="padding:6px 10px;font-size:13px;">
+            <option value="all">All Bills</option>
+            <option value="pending">Pending Only</option>
+            <option value="paid">Paid Only</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Bill Title & Note</th>
+                <th>Category</th>
+                <th>Due Date</th>
+                <th>Account</th>
+                <th>Status</th>
+                <th class="num">Amount</th>
+                <th style="text-align:right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="billsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Uploaded Bill & Receipt Photos Gallery</div>
+        </div>
+        <div id="receiptGallery" class="receipt-grid"></div>
+      </div>
+    </section>
+
+    <!-- 4. YEARLY ANALYTICS (POORE SAAL KA HISAB) -->
+    <section id="tab-analytics" class="tab-section">
+      <div class="page-header">
+        <div class="page-title">
+          <h2>Poore Saal Ka Hisab (Yearly Analytics)</h2>
+          <p>Saal bhar ki kul kamai, kul kharch aur mahine-wise PDF download</p>
+        </div>
+        <div class="quick-actions">
+          <select id="analyticsYear" onchange="renderAnalytics()"></select>
+          <button class="btn btn-primary" onclick="downloadYearlyPDF()">⬇ Download Yearly PDF</button>
+        </div>
+      </div>
+
+      <div class="grid grid-4" style="margin-bottom:18px;">
+        <div class="card kpi-card">
+          <div class="kpi-label">Saal Ki Kul Kamai</div>
+          <div class="kpi-val text-green" id="yrIncome">₹0</div>
+          <div class="kpi-sub">Selected year income</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">Saal Ka Kul Kharch</div>
+          <div class="kpi-val text-red" id="yrExpense">₹0</div>
+          <div class="kpi-sub">Selected year expenses</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">Additional Deposits</div>
+          <div class="kpi-val text-blue" id="yrDeposit">₹0</div>
+          <div class="kpi-sub">Bank capital additions</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">Net Yearly Cashflow</div>
+          <div class="kpi-val" id="yrNet">₹0</div>
+          <div class="kpi-sub">Kamai + Deposits − Kharch</div>
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="margin-bottom:18px;">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Monthly Kamai vs Kharch Chart</div></div>
+          <div class="chart-box"><canvas id="monthlyBarChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Yearly Expense by Category</div></div>
+          <div class="chart-box"><canvas id="categoryPieChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Month-by-Month Breakdown (Direct Monthly PDF Download)</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th class="num">Kamai (Income)</th>
+                <th class="num">Deposits</th>
+                <th class="num">Kharch (Expense)</th>
+                <th class="num">Net</th>
+                <th class="num">Entries</th>
+                <th style="text-align:right;">Monthly PDF</th>
+              </tr>
+            </thead>
+            <tbody id="yearlyMonthTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. PDF REPORTS -->
+    <section id="tab-reports" class="tab-section">
+      <div class="page-header">
+        <div class="page-title">
+          <h2>PDF Reports & Statements</h2>
+          <p>Har month, poore saal ya custom date range ka clean PDF statement download karein</p>
+        </div>
+      </div>
+
+      <div class="grid grid-3">
+        <!-- Monthly PDF -->
+        <div class="card">
+          <div class="card-title" style="margin-bottom:6px;">📅 Monthly PDF Statement</div>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Kisi bhi ek mahine ka poora kharch, kamai aur bank balance PDF me download karein.</p>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Month</label>
+              <select id="pdfMonth">
+                <option value="01">January</option><option value="02">February</option><option value="03">March</option>
+                <option value="04">April</option><option value="05">May</option><option value="06">June</option>
+                <option value="07">July</option><option value="08">August</option><option value="09">September</option>
+                <option value="10" selected>October</option><option value="11">November</option><option value="12">December</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Year</label>
+              <select id="pdfMonthYear"></select>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;" onclick="downloadSelectedMonthPDF()">⬇ Download Monthly PDF</button>
+        </div>
+
+        <!-- Yearly PDF -->
+        <div class="card">
+          <div class="card-title" style="margin-bottom:6px;">📆 Poore Saal Ka PDF Statement</div>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Poore saal ke 12 mahino ki summary, category breakdown aur current bank balances.</p>
+          <div class="form-group">
+            <label>Select Year</label>
+            <select id="pdfYearlySelect"></select>
+          </div>
+          <button class="btn btn-success" style="width:100%;margin-top:4px;" onclick="downloadYearlyPDF(document.getElementById('pdfYearlySelect').value)">⬇ Download Yearly PDF</button>
+        </div>
+
+        <!-- Custom Range PDF -->
+        <div class="card">
+          <div class="card-title" style="margin-bottom:6px;">🗓️ Custom Date Range PDF</div>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Kisi bhi do dates ke beech ka hisab (default: 11 Jun 2026 – 10 Nov 2026).</p>
+          <div class="form-row">
+            <div class="form-group">
+              <label>From Date</label>
+              <input type="date" id="pdfFromDate" value="2026-06-11" />
+            </div>
+            <div class="form-group">
+              <label>To Date</label>
+              <input type="date" id="pdfToDate" value="2026-11-10" />
+            </div>
+          </div>
+          <button class="btn btn-info" style="width:100%;" onclick="downloadRangePDF()">⬇ Download Custom PDF</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. SETTINGS, ACCOUNTS & BACKUP -->
+    <section id="tab-settings" class="tab-section">
+      <div class="page-header">
+        <div class="page-title">
+          <h2>Accounts, Security & Backup</h2>
+          <p>Profile, bank opening balances, PIN lock aur JSON backup yahan manage karein</p>
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="margin-bottom:18px;">
+        <!-- Profile -->
+        <div class="card">
+          <div class="card-title" style="margin-bottom:12px;">👤 Personal Profile (Appears on PDF Reports)</div>
+          <div class="form-row">
+            <div class="form-group"><label>Name</label><input id="setProfName" /></div>
+            <div class="form-group"><label>Age</label><input id="setProfAge" /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Class / Occupation</label><input id="setProfClass" /></div>
+            <div class="form-group"><label>Mobile</label><input id="setProfMobile" /></div>
+          </div>
+          <button class="btn btn-primary" onclick="saveProfile()">Save Profile</button>
+        </div>
+
+        <!-- PIN Lock -->
+        <div class="card">
+          <div class="card-title" style="margin-bottom:8px;">🔐 4-Digit PIN Privacy Lock</div>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">Website open karte hi PIN lock maange taaki aapke alawa koi hisab na dekh sake.</p>
+          <div id="pinStatusBox" style="padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:13px;margin-bottom:12px;"></div>
+          <div class="form-row">
+            <div class="form-group"><label>New 4-Digit PIN</label><input type="password" id="newPinInput" maxlength="4" inputmode="numeric" placeholder="e.g. 1234" /></div>
+            <div class="form-group"><label>Confirm PIN</label><input type="password" id="confirmPinInput" maxlength="4" inputmode="numeric" placeholder="Re-enter PIN" /></div>
+          </div>
+          <div class="quick-actions">
+            <button class="btn btn-primary" onclick="enablePin()">Set / Update PIN</button>
+            <button class="btn btn-outline" onclick="disablePin()">Turn Off PIN</button>
+            <button class="btn btn-outline" onclick="lockNow()">Lock Now</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Manage Accounts -->
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-header">
+          <div class="card-title">🏦 Bank Accounts & Wallets</div>
+          <button class="btn btn-sm btn-primary" onclick="openAccountModal()">+ Add Bank / Wallet</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Account Name</th>
+                <th>Type</th>
+                <th class="num">Opening Balance</th>
+                <th class="num">Current Live Balance</th>
+                <th style="text-align:right;">Edit Opening</th>
+              </tr>
+            </thead>
+            <tbody id="settingsAccountsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Backup & Restore -->
+      <div class="card">
+        <div class="card-title" style="margin-bottom:8px;">💾 Data Backup & Restore (Recommended Weekly)</div>
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Aapka sara data browser me auto-save hota hai. Extra safety ke liye JSON backup file download karke Google Drive ya phone me rakh lein.</p>
+        <div class="quick-actions">
+          <button class="btn btn-success" onclick="exportJSON()">⬇ Download JSON Backup</button>
+          <label class="btn btn-outline" style="cursor:pointer;">
+            ⬆ Restore JSON Backup
+            <input type="file" id="importJsonInput" accept=".json" onchange="importJSON(event)" style="display:none;" />
+          </label>
+          <button class="btn btn-outline" onclick="exportCSV()">📊 Export Excel CSV</button>
+          <button class="btn btn-danger" onclick="resetToDefaultData()">↺ Reset to Original PDF Data</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Mobile Bottom Navigation -->
+<nav class="mobile-bottom-nav">
+  <button class="mnav-btn active" data-tab="dashboard" onclick="switchTab('dashboard')"><span class="ico">🏠</span>Home</button>
+  <button class="mnav-btn" data-tab="transactions" onclick="switchTab('transactions')"><span class="ico">📒</span>Ledger</button>
+  <button class="mnav-btn" data-tab="bills" onclick="switchTab('bills')"><span class="ico">🧾</span>Bills</button>
+  <button class="mnav-btn" data-tab="analytics" onclick="switchTab('analytics')"><span class="ico">📊</span>Yearly</button>
+  <button class="mnav-btn" data-tab="reports" onclick="switchTab('reports')"><span class="ico">📄</span>PDF</button>
+  <button class="mnav-btn" data-tab="settings" onclick="switchTab('settings')"><span class="ico">⚙️</span>More</button>
+</nav>
+
+<!-- ADD / EDIT TRANSACTION MODAL -->
+<div id="txModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="txModalTitle">New Transaction</h3>
+      <button class="icon-close" onclick="closeModal('txModal')">×</button>
+    </div>
+    <input type="hidden" id="txEditId" />
+    <div class="type-tabs">
+      <button type="button" class="type-tab" id="tt-expense" onclick="setTxType('expense')">Kharch</button>
+      <button type="button" class="type-tab" id="tt-income" onclick="setTxType('income')">Kamai</button>
+      <button type="button" class="type-tab" id="tt-deposit" onclick="setTxType('deposit')">Deposit</button>
+      <button type="button" class="type-tab" id="tt-transfer" onclick="setTxType('transfer')">Transfer</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Amount (₹)</label>
+        <input type="number" id="txAmount" min="1" step="0.01" placeholder="0" />
+      </div>
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="txDate" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label id="txAccLabel">Account</label>
+        <select id="txAccount"></select>
+      </div>
+      <div class="form-group" id="txToAccWrap" style="display:none;">
+        <label>To Account</label>
+        <select id="txToAccount"></select>
+      </div>
+      <div class="form-group" id="txCatWrap">
+        <label>Category</label>
+        <select id="txCategory"></select>
+      </div>
+    </div>
+    <div class="form-group" id="txCustomCatWrap" style="display:none;">
+      <label>New Custom Category Name</label>
+      <input type="text" id="txCustomCategory" placeholder="Enter category name..." />
+    </div>
+    <div class="form-group">
+      <label>Note / Description</label>
+      <input type="text" id="txNote" placeholder="Kahan kharch hua ya kahan se aaye..." />
+    </div>
+    <div class="form-group">
+      <label>Attach Bill / Receipt Photo (Optional)</label>
+      <input type="file" id="txReceiptFile" accept="image/*" onchange="handleReceiptUpload(event, 'tx')" />
+      <div id="txReceiptPreview" style="margin-top:6px;"></div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+      <button class="btn btn-outline" onclick="closeModal('txModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTransaction()">Save Entry</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD BILL MODAL -->
+<div id="billModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Add Bill</h3>
+      <button class="icon-close" onclick="closeModal('billModal')">×</button>
+    </div>
+    <div class="form-group">
+      <label>Bill Title</label>
+      <input type="text" id="billTitle" placeholder="e.g. Electricity Bill, Mobile Recharge" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Amount (₹)</label>
+        <input type="number" id="billAmount" min="1" step="0.01" placeholder="0" />
+      </div>
+      <div class="form-group">
+        <label>Due Date</label>
+        <input type="date" id="billDueDate" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Category</label>
+        <select id="billCategory"></select>
+      </div>
+      <div class="form-group">
+        <label>Pay From Account</label>
+        <select id="billAccount"></select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Note</label>
+      <input type="text" id="billNote" placeholder="Optional details" />
+    </div>
+    <div class="form-group">
+      <label>Bill Photo (Optional)</label>
+      <input type="file" id="billReceiptFile" accept="image/*" onchange="handleReceiptUpload(event, 'bill')" />
+      <div id="billReceiptPreview" style="margin-top:6px;"></div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+      <button class="btn btn-outline" onclick="closeModal('billModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveBill()">Save Bill</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD ACCOUNT MODAL -->
+<div id="accountModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Add New Bank / Wallet</h3>
+      <button class="icon-close" onclick="closeModal('accountModal')">×</button>
+    </div>
+    <div class="form-group"><label>Account Name</label><input id="newAccName" placeholder="e.g. SBI Bank, Paytm Wallet" /></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Type</label>
+        <select id="newAccType"><option value="Bank">Bank</option><option value="Cash">Cash</option><option value="UPI / Wallet">UPI / Wallet</option></select>
+      </div>
+      <div class="form-group">
+        <label>Opening Balance (₹)</label>
+        <input type="number" id="newAccOpening" value="0" />
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+      <button class="btn btn-outline" onclick="closeModal('accountModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="addAccount()">Add Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECEIPT LIGHTBOX MODAL -->
+<div id="imageModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('imageModal')">
+  <div class="modal" style="max-width:640px;text-align:center;">
+    <div class="modal-head">
+      <h3 id="imageModalTitle">Receipt</h3>
+      <button class="icon-close" onclick="closeModal('imageModal')">×</button>
+    </div>
+    <img id="imageModalSrc" style="max-width:100%;max-height:70vh;border-radius:10px;" />
+  </div>
+</div>
+
+<!-- Print Fallback Area -->
+<div id="printReportArea"></div>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<script>
+const STORAGE_KEY = 'mera_hisab_data_v1';
+const DEFAULT_DATA = {"profile": {"name": "Abu Talha Aftab", "age": "24", "className": "Daura Sharif", "mobile": "7236940878", "periodLabel": "11 June 2026 – 10 November 2026"}, "accounts": [{"id": "hdfc", "name": "HDFC Bank", "type": "Bank", "openingBalance": 4762, "color": "#047857"}, {"id": "indian", "name": "Indian Bank", "type": "Bank", "openingBalance": 7750, "color": "#1d4ed8"}, {"id": "cash", "name": "Cash Wallet", "type": "Cash", "openingBalance": 0, "color": "#b45309"}], "categories": {"expense": ["Food & Monthly Expenses", "Travel", "Mobile Recharge", "Given to Huraira", "Medicine", "Mobile Repair / Mobile", "Advertisement", "Debit Charge", "Bills & Utilities", "Books & Education", "Clothing & Shopping", "Other Expense"], "income": ["Cashback (Roar / HDFC)", "Family", "Wazifa", "Additional Cashback", "Teaching / Freelance", "Gift / Eidi", "Other Income"], "deposit": ["Additional Bank Deposit", "Self Cash Deposit", "Loan / Refund Received"]}, "transactions": [{"id": "tx_1", "type": "deposit", "date": "2026-08-01", "category": "Additional Bank Deposit", "amount": 8000, "accountId": "hdfc", "toAccountId": "", "note": "Additional amount deposited/added to HDFC (not classified as new income)", "receipt": ""}, {"id": "tx_2", "type": "income", "date": "2026-06-20", "category": "Cashback (Roar / HDFC)", "amount": 294, "accountId": "hdfc", "toAccountId": "", "note": "Roar / HDFC Cashback #1", "receipt": ""}, {"id": "tx_3", "type": "income", "date": "2026-07-12", "category": "Cashback (Roar / HDFC)", "amount": 381, "accountId": "hdfc", "toAccountId": "", "note": "Roar / HDFC Cashback #2", "receipt": ""}, {"id": "tx_4", "type": "income", "date": "2026-08-05", "category": "Cashback (Roar / HDFC)", "amount": 150, "accountId": "hdfc", "toAccountId": "", "note": "Roar / HDFC Cashback #3", "receipt": ""}, {"id": "tx_5", "type": "income", "date": "2026-08-25", "category": "Cashback (Roar / HDFC)", "amount": 350, "accountId": "hdfc", "toAccountId": "", "note": "Roar / HDFC Cashback #4", "receipt": ""}, {"id": "tx_6", "type": "income", "date": "2026-09-18", "category": "Cashback (Roar / HDFC)", "amount": 350, "accountId": "hdfc", "toAccountId": "", "note": "Roar / HDFC Cashback #5", "receipt": ""}, {"id": "tx_7", "type": "income", "date": "2026-10-25", "category": "Cashback (Roar / HDFC)", "amount": 767, "accountId": "hdfc", "toAccountId": "", "note": "Roar / HDFC Cashback #6", "receipt": ""}, {"id": "tx_8", "type": "income", "date": "2026-06-15", "category": "Family", "amount": 500, "accountId": "indian", "toAccountId": "", "note": "Received from Ammi", "receipt": ""}, {"id": "tx_9", "type": "income", "date": "2026-07-10", "category": "Family", "amount": 500, "accountId": "indian", "toAccountId": "", "note": "Received from Bhai", "receipt": ""}, {"id": "tx_10", "type": "income", "date": "2026-08-15", "category": "Family", "amount": 500, "accountId": "indian", "toAccountId": "", "note": "Received from Bhabhi ki Ammi", "receipt": ""}, {"id": "tx_11", "type": "income", "date": "2026-09-10", "category": "Family", "amount": 200, "accountId": "indian", "toAccountId": "", "note": "Received from Khala", "receipt": ""}, {"id": "tx_12", "type": "income", "date": "2026-07-01", "category": "Wazifa", "amount": 150, "accountId": "indian", "toAccountId": "", "note": "Wazifa (Month 1)", "receipt": ""}, {"id": "tx_13", "type": "income", "date": "2026-08-01", "category": "Wazifa", "amount": 150, "accountId": "indian", "toAccountId": "", "note": "Wazifa (Month 2)", "receipt": ""}, {"id": "tx_14", "type": "income", "date": "2026-09-01", "category": "Wazifa", "amount": 150, "accountId": "indian", "toAccountId": "", "note": "Wazifa (Month 3)", "receipt": ""}, {"id": "tx_15", "type": "income", "date": "2026-10-01", "category": "Wazifa", "amount": 150, "accountId": "indian", "toAccountId": "", "note": "Wazifa (Month 4)", "receipt": ""}, {"id": "tx_16", "type": "income", "date": "2026-11-02", "category": "Additional Cashback", "amount": 55, "accountId": "hdfc", "toAccountId": "", "note": "Additional cashback", "receipt": ""}, {"id": "tx_17", "type": "expense", "date": "2026-06-18", "category": "Mobile Recharge", "amount": 350, "accountId": "hdfc", "toAccountId": "", "note": "Mobile recharge #1", "receipt": ""}, {"id": "tx_18", "type": "expense", "date": "2026-07-18", "category": "Mobile Recharge", "amount": 350, "accountId": "indian", "toAccountId": "", "note": "Mobile recharge #2", "receipt": ""}, {"id": "tx_19", "type": "expense", "date": "2026-08-18", "category": "Mobile Recharge", "amount": 350, "accountId": "indian", "toAccountId": "", "note": "Mobile recharge #3", "receipt": ""}, {"id": "tx_20", "type": "expense", "date": "2026-10-05", "category": "Mobile Recharge", "amount": 900, "accountId": "hdfc", "toAccountId": "", "note": "Mobile recharge #4", "receipt": ""}, {"id": "tx_21", "type": "expense", "date": "2026-06-25", "category": "Travel", "amount": 1354, "accountId": "indian", "toAccountId": "", "note": "Travel expense #1", "receipt": ""}, {"id": "tx_22", "type": "expense", "date": "2026-07-28", "category": "Travel", "amount": 525, "accountId": "hdfc", "toAccountId": "", "note": "Travel expense #2", "receipt": ""}, {"id": "tx_23", "type": "expense", "date": "2026-09-14", "category": "Travel", "amount": 1039, "accountId": "indian", "toAccountId": "", "note": "Travel expense #3", "receipt": ""}, {"id": "tx_24", "type": "expense", "date": "2026-10-22", "category": "Travel", "amount": 400, "accountId": "hdfc", "toAccountId": "", "note": "Travel expense #4", "receipt": ""}, {"id": "tx_25", "type": "expense", "date": "2026-06-30", "category": "Food & Monthly Expenses", "amount": 750, "accountId": "indian", "toAccountId": "", "note": "Food & monthly expenses (June)", "receipt": ""}, {"id": "tx_26", "type": "expense", "date": "2026-07-30", "category": "Food & Monthly Expenses", "amount": 750, "accountId": "indian", "toAccountId": "", "note": "Food & monthly expenses (July)", "receipt": ""}, {"id": "tx_27", "type": "expense", "date": "2026-08-30", "category": "Food & Monthly Expenses", "amount": 956, "accountId": "hdfc", "toAccountId": "", "note": "Food & monthly expenses (August)", "receipt": ""}, {"id": "tx_28", "type": "expense", "date": "2026-09-30", "category": "Food & Monthly Expenses", "amount": 978, "accountId": "hdfc", "toAccountId": "", "note": "Food & monthly expenses (September)", "receipt": ""}, {"id": "tx_29", "type": "expense", "date": "2026-10-30", "category": "Food & Monthly Expenses", "amount": 390, "accountId": "indian", "toAccountId": "", "note": "Food & monthly expenses (October)", "receipt": ""}, {"id": "tx_30", "type": "expense", "date": "2026-06-22", "category": "Medicine", "amount": 250, "accountId": "indian", "toAccountId": "", "note": "Medicine #1", "receipt": ""}, {"id": "tx_31", "type": "expense", "date": "2026-07-14", "category": "Medicine", "amount": 70, "accountId": "indian", "toAccountId": "", "note": "Medicine #2", "receipt": ""}, {"id": "tx_32", "type": "expense", "date": "2026-09-05", "category": "Medicine", "amount": 585, "accountId": "indian", "toAccountId": "", "note": "Medicine #3", "receipt": ""}, {"id": "tx_33", "type": "expense", "date": "2026-10-19", "category": "Medicine", "amount": 64, "accountId": "indian", "toAccountId": "", "note": "Medicine #4", "receipt": ""}, {"id": "tx_34", "type": "expense", "date": "2026-08-10", "category": "Advertisement", "amount": 430, "accountId": "indian", "toAccountId": "", "note": "Advertisement #1", "receipt": ""}, {"id": "tx_35", "type": "expense", "date": "2026-10-12", "category": "Advertisement", "amount": 109, "accountId": "indian", "toAccountId": "", "note": "Advertisement #2", "receipt": ""}, {"id": "tx_36", "type": "expense", "date": "2026-08-20", "category": "Given to Huraira", "amount": 1000, "accountId": "indian", "toAccountId": "", "note": "Given to Huraira", "receipt": ""}, {"id": "tx_37", "type": "expense", "date": "2026-07-08", "category": "Mobile Repair / Mobile", "amount": 350, "accountId": "indian", "toAccountId": "", "note": "Mobile repair #1", "receipt": ""}, {"id": "tx_38", "type": "expense", "date": "2026-09-20", "category": "Mobile Repair / Mobile", "amount": 350, "accountId": "indian", "toAccountId": "", "note": "Mobile repair #2", "receipt": ""}, {"id": "tx_39", "type": "expense", "date": "2026-10-28", "category": "Mobile Repair / Mobile", "amount": 50, "accountId": "indian", "toAccountId": "", "note": "Mobile repair / accessory #3", "receipt": ""}, {"id": "tx_40", "type": "expense", "date": "2026-09-25", "category": "Debit Charge", "amount": 354, "accountId": "indian", "toAccountId": "", "note": "Bank debit charge", "receipt": ""}], "bills": [{"id": "bill_1", "title": "Monthly Mobile Recharge", "category": "Mobile Recharge", "amount": 350, "dueDate": "2026-12-05", "accountId": "hdfc", "status": "pending", "note": "Regular monthly plan", "receipt": "", "paidDate": ""}, {"id": "bill_2", "title": "Monthly Food & Hostel Expense", "category": "Food & Monthly Expenses", "amount": 950, "dueDate": "2026-12-10", "accountId": "indian", "status": "pending", "note": "Monthly food budget", "receipt": "", "paidDate": ""}], "settings": {"pinEnabled": false, "pinHash": ""}};
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+let state = loadState();
+let currentTxType = 'expense';
+let tempTxReceipt = '';
+let tempBillReceipt = '';
+let barChartInstance = null;
+let pieChartInstance = null;
+let pinBuffer = '';
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.transactions)) {
+        return parsed;
+      }
+    }
+  } catch (e) { console.error(e); }
+  return JSON.parse(JSON.stringify(DEFAULT_DATA));
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    showToast('Storage full! Purane bill photos hata kar try karein.', true);
+  }
+}
+
+function fmt(n) {
+  const num = Number(n) || 0;
+  const sign = num < 0 ? '-' : '';
+  return sign + '₹' + Math.abs(num).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+}
+
+function fmtPdf(n) {
+  const num = Number(n) || 0;
+  const sign = num < 0 ? '-' : '';
+  return sign + 'Rs. ' + Math.abs(num).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+}
+
+function fmtDate(d) {
+  if (!d) return '-';
+  const parts = d.split('-');
+  if (parts.length !== 3) return d;
+  const m = MONTHS[parseInt(parts[1], 10) - 1] || parts[1];
+  return `${parts[2]} ${m.slice(0,3)} ${parts[0]}`;
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function getAccountName(id) {
+  const a = state.accounts.find(x => x.id === id);
+  return a ? a.name : id;
+}
+
+function computeBalances() {
+  const map = {};
+  state.accounts.forEach(a => {
+    map[a.id] = Number(a.openingBalance) || 0;
+  });
+  state.transactions.forEach(t => {
+    const amt = Number(t.amount) || 0;
+    if (t.type === 'income' || t.type === 'deposit') {
+      map[t.accountId] = (map[t.accountId] || 0) + amt;
+    } else if (t.type === 'expense') {
+      map[t.accountId] = (map[t.accountId] || 0) - amt;
+    } else if (t.type === 'transfer') {
+      map[t.accountId] = (map[t.accountId] || 0) - amt;
+      if (t.toAccountId) map[t.toAccountId] = (map[t.toAccountId] || 0) + amt;
+    }
+  });
+  return map;
+}
+
+function getAvailableYears() {
+  const years = new Set(['2026', String(new Date().getFullYear())]);
+  state.transactions.forEach(t => {
+    if (t.date && t.date.length >= 4) years.add(t.date.slice(0, 4));
+  });
+  return Array.from(years).sort((a, b) => b.localeCompare(a));
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelectorAll('.nav-btn, .mnav-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  if (tab === 'analytics') renderAnalytics();
+  if (tab === 'transactions') renderLedger();
+  if (tab === 'bills') renderBills();
+  if (tab === 'settings') renderSettings();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function populateYearDropdowns() {
+  const years = getAvailableYears();
+  ['filterYear', 'analyticsYear', 'pdfMonthYear', 'pdfYearlySelect'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prev = el.value;
+    let html = id === 'filterYear' ? '<option value="all">All Years</option>' : '';
+    years.forEach(y => html += `<option value="${y}">${y}</option>`);
+    el.innerHTML = html;
+    if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev;
+    else if (id !== 'filterYear') el.value = years.includes('2026') ? '2026' : years[0];
+  });
+}
+
+function populateAccountDropdowns() {
+  const filterAcc = document.getElementById('filterAccount');
+  if (filterAcc) {
+    const prev = filterAcc.value;
+    filterAcc.innerHTML = '<option value="all">All Accounts</option>' +
+      state.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+    if (prev) filterAcc.value = prev;
+  }
+  ['txAccount', 'txToAccount', 'billAccount'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = state.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  });
+}
+
+function renderAll() {
+  populateYearDropdowns();
+  populateAccountDropdowns();
+  renderProfileHeaders();
+  renderDashboard();
+  renderLedger();
+  renderBills();
+  renderSettings();
+  if (document.getElementById('tab-analytics').classList.contains('active')) {
+    renderAnalytics();
+  }
+}
+
+function renderProfileHeaders() {
+  const p = state.profile;
+  document.getElementById('sideUserName').textContent = p.name || 'Personal Account';
+  document.getElementById('sideUserMeta').textContent = `${p.className || ''}${p.mobile ? ' • ' + p.mobile : ''}`;
+  document.getElementById('mobileUserSub').textContent = p.name || 'Personal Tracker';
+}
+
+function renderDashboard() {
+  const balances = computeBalances();
+  const totalOpening = state.accounts.reduce((s, a) => s + (Number(a.openingBalance) || 0), 0);
+  const totalLive = Object.values(balances).reduce((s, v) => s + v, 0);
+
+  let totIncome = 0, totExpense = 0, totDeposit = 0;
+  const catMap = {};
+  state.transactions.forEach(t => {
+    const amt = Number(t.amount) || 0;
+    if (t.type === 'income') totIncome += amt;
+    else if (t.type === 'deposit') totDeposit += amt;
+    else if (t.type === 'expense') {
+      totExpense += amt;
+      catMap[t.category] = (catMap[t.category] || 0) + amt;
+    }
+  });
+
+  document.getElementById('dashTotalBalance').textContent = fmt(totalLive);
+  document.getElementById('dashOpeningPill').textContent = 'Opening: ' + fmt(totalOpening);
+  document.getElementById('dashTxCountPill').textContent = state.transactions.length + ' Entries';
+
+  document.getElementById('kpiTotalIncome').textContent = fmt(totIncome);
+  document.getElementById('kpiTotalExpense').textContent = fmt(totExpense);
+  document.getElementById('kpiTotalDeposit').textContent = fmt(totDeposit);
+  document.getElementById('kpiTotalAvailable').textContent = fmt(totalOpening + totIncome + totDeposit);
+
+  // Account cards
+  const accHtml = state.accounts.map(a => {
+    const live = balances[a.id] || 0;
+    return `
+      <div class="card acc-card" style="border-left-color:${a.color || '#059669'};">
+        <div class="acc-top">
+          <div class="acc-name">${esc(a.name)}</div>
+          <span class="acc-badge">${esc(a.type)}</span>
+        </div>
+        <div class="acc-bal ${live < 0 ? 'text-red' : ''}">${fmt(live)}</div>
+        <div class="acc-sub">Opening: ${fmt(a.openingBalance)}</div>
+      </div>`;
+  }).join('');
+  document.getElementById('dashAccountsWrap').innerHTML = accHtml;
+
+  // Category Breakdown
+  const cats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+  if (!cats.length) {
+    document.getElementById('dashCatBreakdown').innerHTML = '<div class="empty-state">Abhi koi kharch recorded nahi hai.</div>';
+  } else {
+    document.getElementById('dashCatBreakdown').innerHTML = cats.map(([cat, val]) => {
+      const pct = totExpense > 0 ? ((val / totExpense) * 100).toFixed(1) : 0;
+      return `
+        <div class="cat-row">
+          <div class="cat-row-top">
+            <span class="cat-row-name">${esc(cat)}</span>
+            <span><strong>${fmt(val)}</strong> <span style="color:var(--text-muted);font-size:12px;">(${pct}%)</span></span>
+          </div>
+          <div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${pct}%;"></div></div>
+        </div>`;
+    }).join('');
+  }
+
+  // Pending bills preview
+  const pendingBills = state.bills.filter(b => b.status === 'pending').sort((a,b) => a.dueDate.localeCompare(b.dueDate));
+  if (!pendingBills.length) {
+    document.getElementById('dashPendingBills').innerHTML = '<div class="empty-state">Koi pending bill nahi hai! 🎉</div>';
+  } else {
+    document.getElementById('dashPendingBills').innerHTML = pendingBills.slice(0, 5).map(b => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #f1f5f9;">
+        <div>
+          <div style="font-weight:700;font-size:14px;">${esc(b.title)}</div>
+          <div style="font-size:12px;color:var(--text-muted);">Due: ${fmtDate(b.dueDate)} • ${esc(getAccountName(b.accountId))}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong class="text-red">${fmt(b.amount)}</strong>
+          <button class="btn btn-xs btn-success" onclick="payBill('${b.id}')">Pay Now</button>
+        </div>
+      </div>`).join('');
+  }
+
+  // Recent Transactions
+  const recent = [...state.transactions].sort((a,b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0, 8);
+  document.getElementById('dashRecentTbody').innerHTML = recent.map(t => txRowHtml(t, false)).join('') ||
+    '<tr><td colspan="5" class="empty-state">No transactions yet</td></tr>';
+}
+
+function txRowHtml(t, withActions) {
+  const typeLabel = { expense: 'Kharch', income: 'Kamai', deposit: 'Deposit', transfer: 'Transfer' }[t.type] || t.type;
+  const sign = t.type === 'expense' ? '−' : (t.type === 'transfer' ? '⇄' : '+');
+  const amtClass = t.type === 'expense' ? 'text-red' : (t.type === 'income' ? 'text-green' : (t.type === 'deposit' ? 'text-blue' : 'text-amber'));
+  const accText = t.type === 'transfer'
+    ? `${esc(getAccountName(t.accountId))} → ${esc(getAccountName(t.toAccountId))}`
+    : esc(getAccountName(t.accountId));
+  const receiptBtn = t.receipt ? ` <button class="btn btn-xs btn-outline" onclick="viewImage('${t.id}', 'tx')">📎 Bill</button>` : '';
+
+  if (!withActions) {
+    return `
+      <tr>
+        <td style="white-space:nowrap;">${fmtDate(t.date)}</td>
+        <td><span class="badge badge-${t.type}">${typeLabel}</span></td>
+        <td><strong>${esc(t.category)}</strong><div style="font-size:12px;color:var(--text-muted);">${esc(t.note)}</div></td>
+        <td>${accText}</td>
+        <td class="num ${amtClass}">${sign} ${fmt(t.amount)}</td>
+      </tr>`;
+  }
+  return `
+    <tr>
+      <td style="white-space:nowrap;">${fmtDate(t.date)}</td>
+      <td><span class="badge badge-${t.type}">${typeLabel}</span></td>
+      <td><strong>${esc(t.category)}</strong></td>
+      <td>${esc(t.note) || '-'}${receiptBtn}</td>
+      <td>${accText}</td>
+      <td class="num ${amtClass}">${sign} ${fmt(t.amount)}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="btn btn-xs btn-outline" onclick="openTxModal('${t.type}', '${t.id}')">Edit</button>
+        <button class="btn btn-xs btn-danger" onclick="deleteTransaction('${t.id}')">Del</button>
+      </td>
+    </tr>`;
+}
+
+function renderLedger() {
+  const q = (document.getElementById('filterSearch')?.value || '').trim().toLowerCase();
+  const type = document.getElementById('filterType')?.value || 'all';
+  const acc = document.getElementById('filterAccount')?.value || 'all';
+  const month = document.getElementById('filterMonth')?.value || 'all';
+  const year = document.getElementById('filterYear')?.value || 'all';
+
+  const list = state.transactions.filter(t => {
+    if (type !== 'all' && t.type !== type) return false;
+    if (acc !== 'all' && t.accountId !== acc && t.toAccountId !== acc) return false;
+    if (year !== 'all' && (!t.date || t.date.slice(0, 4) !== year)) return false;
+    if (month !== 'all' && (!t.date || t.date.slice(5, 7) !== month)) return false;
+    if (q) {
+      const hay = `${t.category} ${t.note} ${getAccountName(t.accountId)}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a,b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+
+  let inc = 0, exp = 0, dep = 0;
+  list.forEach(t => {
+    if (t.type === 'income') inc += Number(t.amount) || 0;
+    else if (t.type === 'expense') exp += Number(t.amount) || 0;
+    else if (t.type === 'deposit') dep += Number(t.amount) || 0;
+  });
+
+  document.getElementById('ledgerFilterSummary').innerHTML = `
+    <span><strong>Showing:</strong> ${list.length} entries</span>
+    <span class="text-green"><strong>Kamai:</strong> ${fmt(inc)}</span>
+    <span class="text-red"><strong>Kharch:</strong> ${fmt(exp)}</span>
+    <span class="text-blue"><strong>Deposits:</strong> ${fmt(dep)}</span>
+  `;
+
+  document.getElementById('ledgerTbody').innerHTML = list.map(t => txRowHtml(t, true)).join('') ||
+    '<tr><td colspan="7" class="empty-state">Is filter me koi transaction nahi mila.</td></tr>';
+}
+
+function resetFilters() {
+  document.getElementById('filterSearch').value = '';
+  document.getElementById('filterType').value = 'all';
+  document.getElementById('filterAccount').value = 'all';
+  document.getElementById('filterMonth').value = 'all';
+  document.getElementById('filterYear').value = 'all';
+  renderLedger();
+}
+
+/* Transaction Modal */
+function openTxModal(type, editId = null) {
+  document.getElementById('txEditId').value = editId || '';
+  document.getElementById('txReceiptFile').value = '';
+  document.getElementById('txReceiptPreview').innerHTML = '';
+  tempTxReceipt = '';
+
+  if (editId) {
+    const t = state.transactions.find(x => x.id === editId);
+    if (!t) return;
+    document.getElementById('txModalTitle').textContent = 'Edit Transaction';
+    setTxType(t.type);
+    document.getElementById('txAmount').value = t.amount;
+    document.getElementById('txDate').value = t.date;
+    document.getElementById('txAccount').value = t.accountId;
+    if (t.toAccountId) document.getElementById('txToAccount').value = t.toAccountId;
+    if (t.type !== 'transfer') {
+      const sel = document.getElementById('txCategory');
+      if (!Array.from(sel.options).some(o => o.value === t.category)) {
+        sel.insertAdjacentHTML('afterbegin', `<option value="${esc(t.category)}">${esc(t.category)}</option>`);
+      }
+      sel.value = t.category;
+    }
+    document.getElementById('txNote').value = t.note || '';
+    if (t.receipt) {
+      tempTxReceipt = t.receipt;
+      document.getElementById('txReceiptPreview').innerHTML = `<img src="${t.receipt}" style="height:64px;border-radius:8px;border:1px solid #cbd5e1;" />`;
+    }
+  } else {
+    document.getElementById('txModalTitle').textContent = 'Add New Entry';
+    setTxType(type || 'expense');
+    document.getElementById('txAmount').value = '';
+    document.getElementById('txDate').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('txNote').value = '';
+    if (state.accounts.length > 1) {
+      document.getElementById('txAccount').value = state.accounts[0].id;
+      document.getElementById('txToAccount').value = state.accounts[1].id;
+    }
+  }
+  document.getElementById('txModal').classList.add('open');
+}
+
+function setTxType(type) {
+  currentTxType = type;
+  ['expense','income','deposit','transfer'].forEach(t => {
+    const btn = document.getElementById('tt-' + t);
+    btn.className = 'type-tab' + (t === type ? ' active-' + t : '');
+  });
+  const isTransfer = type === 'transfer';
+  document.getElementById('txToAccWrap').style.display = isTransfer ? 'flex' : 'none';
+  document.getElementById('txCatWrap').style.display = isTransfer ? 'none' : 'flex';
+  document.getElementById('txCustomCatWrap').style.display = 'none';
+  document.getElementById('txAccLabel').textContent = isTransfer ? 'From Account' : 'Account';
+
+  if (!isTransfer) {
+    const list = state.categories[type] || [];
+    const sel = document.getElementById('txCategory');
+    sel.innerHTML = list.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') +
+      '<option value="__custom__">+ Add Custom Category...</option>';
+    sel.onchange = () => {
+      document.getElementById('txCustomCatWrap').style.display = sel.value === '__custom__' ? 'flex' : 'none';
+    };
+  }
+}
+
+function saveTransaction() {
+  const editId = document.getElementById('txEditId').value;
+  const amount = parseFloat(document.getElementById('txAmount').value);
+  const date = document.getElementById('txDate').value;
+  const accountId = document.getElementById('txAccount').value;
+  const toAccountId = currentTxType === 'transfer' ? document.getElementById('txToAccount').value : '';
+  const note = document.getElementById('txNote').value.trim();
+
+  if (!amount || amount <= 0) { showToast('Valid amount daalein'); return; }
+  if (!date) { showToast('Date select karein'); return; }
+  if (currentTxType === 'transfer' && accountId === toAccountId) {
+    showToast('From aur To account alag hone chahiye'); return;
+  }
+
+  let category = 'Account Transfer';
+  if (currentTxType !== 'transfer') {
+    const catVal = document.getElementById('txCategory').value;
+    if (catVal === '__custom__') {
+      const custom = document.getElementById('txCustomCategory').value.trim();
+      if (!custom) { showToast('Custom category naam likhein'); return; }
+      category = custom;
+      if (!state.categories[currentTxType].includes(custom)) {
+        state.categories[currentTxType].push(custom);
+      }
+    } else {
+      category = catVal;
+    }
+  }
+
+  const obj = {
+    id: editId || ('tx_' + Date.now()),
+    type: currentTxType,
+    date,
+    category,
+    amount,
+    accountId,
+    toAccountId,
+    note,
+    receipt: tempTxReceipt
+  };
+
+  if (editId) {
+    const idx = state.transactions.findIndex(x => x.id === editId);
+    if (idx >= 0) state.transactions[idx] = obj;
+    showToast('Entry update ho gayi!');
+  } else {
+    state.transactions.push(obj);
+    showToast('Entry save ho gayi aur balance update ho gaya!');
+  }
+
+  saveState();
+  closeModal('txModal');
+  renderAll();
+}
+
+function deleteTransaction(id) {
+  if (!confirm('Kya aap is entry ko delete karna chahte hain? Balance auto-adjust ho jayega.')) return;
+  state.transactions = state.transactions.filter(x => x.id !== id);
+  saveState();
+  renderAll();
+  showToast('Entry delete ho gayi');
+}
+
+/* Image Compression Helper for Receipts */
+function handleReceiptUpload(event, target) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement('canvas');
+      const maxDim = 900;
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      const compressed = canvas.toDataURL('image/jpeg', 0.65);
+      if (target === 'tx') {
+        tempTxReceipt = compressed;
+        document.getElementById('txReceiptPreview').innerHTML = `<img src="${compressed}" style="height:64px;border-radius:8px;border:1px solid #cbd5e1;" />`;
+      } else {
+        tempBillReceipt = compressed;
+        document.getElementById('billReceiptPreview').innerHTML = `<img src="${compressed}" style="height:64px;border-radius:8px;border:1px solid #cbd5e1;" />`;
+      }
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+/* Bills & Receipts */
+function openBillModal() {
+  document.getElementById('billTitle').value = '';
+  document.getElementById('billAmount').value = '';
+  document.getElementById('billDueDate').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('billNote').value = '';
+  document.getElementById('billReceiptFile').value = '';
+  document.getElementById('billReceiptPreview').innerHTML = '';
+  tempBillReceipt = '';
+  document.getElementById('billCategory').innerHTML = state.categories.expense.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  document.getElementById('billModal').classList.add('open');
+}
+
+function saveBill() {
+  const title = document.getElementById('billTitle').value.trim();
+  const amount = parseFloat(document.getElementById('billAmount').value);
+  const dueDate = document.getElementById('billDueDate').value;
+  const category = document.getElementById('billCategory').value;
+  const accountId = document.getElementById('billAccount').value;
+  const note = document.getElementById('billNote').value.trim();
+
+  if (!title || !amount || amount <= 0) { showToast('Bill title aur amount daalein'); return; }
+  state.bills.push({
+    id: 'bill_' + Date.now(),
+    title, category, amount, dueDate, accountId,
+    status: 'pending', note, receipt: tempBillReceipt, paidDate: ''
+  });
+  saveState();
+  closeModal('billModal');
+  renderAll();
+  showToast('Bill add ho gaya!');
+}
+
+function payBill(id) {
+  const bill = state.bills.find(b => b.id === id);
+  if (!bill || bill.status === 'paid') return;
+  if (!confirm(`${bill.title} (${fmt(bill.amount)}) ko ${getAccountName(bill.accountId)} se pay karein?`)) return;
+
+  const today = new Date().toISOString().slice(0, 10);
+  bill.status = 'paid';
+  bill.paidDate = today;
+
+  state.transactions.push({
+    id: 'tx_' + Date.now(),
+    type: 'expense',
+    date: today,
+    category: bill.category,
+    amount: Number(bill.amount),
+    accountId: bill.accountId,
+    toAccountId: '',
+    note: `Bill Paid: ${bill.title}${bill.note ? ' (' + bill.note + ')' : ''}`,
+    receipt: bill.receipt || ''
+  });
+
+  saveState();
+  renderAll();
+  showToast('Bill pay ho gaya aur bank balance se kat gaya!');
+}
+
+function deleteBill(id) {
+  if (!confirm('Is bill ko delete karein?')) return;
+  state.bills = state.bills.filter(b => b.id !== id);
+  saveState();
+  renderAll();
+  showToast('Bill deleted');
+}
+
+function renderBills() {
+  const filter = document.getElementById('billStatusFilter')?.value || 'all';
+  const pending = state.bills.filter(b => b.status === 'pending');
+  const paid = state.bills.filter(b => b.status === 'paid');
+
+  document.getElementById('billPendingCount').textContent = pending.length;
+  document.getElementById('billPendingAmount').textContent = fmt(pending.reduce((s,b) => s + Number(b.amount), 0));
+  document.getElementById('billPaidAmount').textContent = fmt(paid.reduce((s,b) => s + Number(b.amount), 0));
+
+  const list = state.bills.filter(b => filter === 'all' || b.status === filter)
+    .sort((a,b) => (a.status === b.status ? a.dueDate.localeCompare(b.dueDate) : (a.status === 'pending' ? -1 : 1)));
+
+  document.getElementById('billsTbody').innerHTML = list.map(b => `
+    <tr>
+      <td><strong>${esc(b.title)}</strong><div style="font-size:12px;color:var(--text-muted);">${esc(b.note)}</div></td>
+      <td>${esc(b.category)}</td>
+      <td style="white-space:nowrap;">${fmtDate(b.dueDate)}</td>
+      <td>${esc(getAccountName(b.accountId))}</td>
+      <td><span class="badge badge-${b.status}">${b.status === 'paid' ? 'Paid (' + fmtDate(b.paidDate) + ')' : 'Pending'}</span></td>
+      <td class="num text-red">${fmt(b.amount)}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        ${b.receipt ? `<button class="btn btn-xs btn-outline" onclick="viewImage('${b.id}','bill')">📎</button> ` : ''}
+        ${b.status === 'pending' ? `<button class="btn btn-xs btn-success" onclick="payBill('${b.id}')">Pay Now</button> ` : ''}
+        <button class="btn btn-xs btn-danger" onclick="deleteBill('${b.id}')">Del</button>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="7" class="empty-state">Koi bill nahi hai.</td></tr>';
+
+  // Receipt gallery
+  const photos = [];
+  state.bills.forEach(b => { if (b.receipt) photos.push({ id: b.id, src: 'bill', img: b.receipt, title: b.title, sub: fmt(b.amount) + ' • ' + fmtDate(b.dueDate) }); });
+  state.transactions.forEach(t => { if (t.receipt) photos.push({ id: t.id, src: 'tx', img: t.receipt, title: t.category, sub: fmt(t.amount) + ' • ' + fmtDate(t.date) }); });
+
+  document.getElementById('receiptGallery').innerHTML = photos.length
+    ? photos.map(p => `
+      <div class="receipt-card" onclick="viewImage('${p.id}','${p.src}')">
+        <img src="${p.img}" alt="Receipt" />
+        <div class="receipt-info">
+          <strong>${esc(p.title)}</strong>
+          <span style="color:var(--text-muted);">${esc(p.sub)}</span>
+        </div>
+      </div>`).join('')
+    : '<div class="empty-state" style="grid-column:1/-1;">Koi receipt photo upload nahi hui hai. Nayi entry ya bill add karte waqt photo attach karein.</div>';
+}
+
+function viewImage(id, src) {
+  const item = src === 'bill' ? state.bills.find(x => x.id === id) : state.transactions.find(x => x.id === id);
+  if (!item || !item.receipt) return;
+  document.getElementById('imageModalTitle').textContent = item.title || item.category || 'Receipt';
+  document.getElementById('imageModalSrc').src = item.receipt;
+  document.getElementById('imageModal').classList.add('open');
+}
+
+/* Yearly Analytics */
+function renderAnalytics() {
+  const year = document.getElementById('analyticsYear').value || '2026';
+  const yTxs = state.transactions.filter(t => t.date && t.date.startsWith(year));
+
+  let yInc = 0, yExp = 0, yDep = 0;
+  const monthly = Array.from({ length: 12 }, () => ({ inc: 0, exp: 0, dep: 0, count: 0 }));
+  const catMap = {};
+
+  yTxs.forEach(t => {
+    const mIdx = parseInt(t.date.slice(5, 7), 10) - 1;
+    const amt = Number(t.amount) || 0;
+    if (mIdx >= 0 && mIdx < 12) monthly[mIdx].count++;
+    if (t.type === 'income') { yInc += amt; if (mIdx >= 0) monthly[mIdx].inc += amt; }
+    else if (t.type === 'deposit') { yDep += amt; if (mIdx >= 0) monthly[mIdx].dep += amt; }
+    else if (t.type === 'expense') {
+      yExp += amt;
+      if (mIdx >= 0) monthly[mIdx].exp += amt;
+      catMap[t.category] = (catMap[t.category] || 0) + amt;
+    }
+  });
+
+  document.getElementById('yrIncome').textContent = fmt(yInc);
+  document.getElementById('yrExpense').textContent = fmt(yExp);
+  document.getElementById('yrDeposit').textContent = fmt(yDep);
+  const net = yInc + yDep - yExp;
+  const yrNetEl = document.getElementById('yrNet');
+  yrNetEl.textContent = fmt(net);
+  yrNetEl.className = 'kpi-val ' + (net >= 0 ? 'text-green' : 'text-red');
+
+  // Table
+  document.getElementById('yearlyMonthTbody').innerHTML = monthly.map((m, i) => {
+    const mm = String(i + 1).padStart(2, '0');
+    const mNet = m.inc + m.dep - m.exp;
+    return `
+      <tr>
+        <td><strong>${MONTHS[i]} ${year}</strong></td>
+        <td class="num text-green">${fmt(m.inc)}</td>
+        <td class="num text-blue">${fmt(m.dep)}</td>
+        <td class="num text-red">${fmt(m.exp)}</td>
+        <td class="num ${mNet >= 0 ? 'text-green' : 'text-red'}">${fmt(mNet)}</td>
+        <td class="num">${m.count}</td>
+        <td style="text-align:right;">
+          <button class="btn btn-xs btn-outline" onclick="downloadMonthlyPDF('${year}', '${mm}')">⬇ PDF</button>
+        </td>
+      </tr>`;
+  }).join('');
+
+  // Charts (if Chart.js loaded)
+  if (typeof Chart !== 'undefined') {
+    const barCtx = document.getElementById('monthlyBarChart').getContext('2d');
+    if (barChartInstance) barChartInstance.destroy();
+    barChartInstance = new Chart(barCtx, {
+      type: 'bar',
+      data: {
+        labels: MONTHS.map(m => m.slice(0, 3)),
+        datasets: [
+          { label: 'Kamai (Income)', data: monthly.map(m => m.inc), backgroundColor: '#10b981', borderRadius: 6 },
+          { label: 'Kharch (Expense)', data: monthly.map(m => m.exp), backgroundColor: '#ef4444', borderRadius: 6 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom' } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+
+    const pieCtx = document.getElementById('categoryPieChart').getContext('2d');
+    if (pieChartInstance) pieChartInstance.destroy();
+    const cEntries = Object.entries(catMap).sort((a,b) => b[1] - a[1]);
+    pieChartInstance = new Chart(pieCtx, {
+      type: 'doughnut',
+      data: {
+        labels: cEntries.length ? cEntries.map(x => x[0]) : ['No Expense'],
+        datasets: [{
+          data: cEntries.length ? cEntries.map(x => x[1]) : [1],
+          backgroundColor: ['#059669','#2563eb','#d97706','#dc2626','#7c3aed','#0891b2','#db2777','#475569','#65a30d']
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+    });
+  }
+}
+
+/* PDF Generation (jsPDF + Automatic Print Fallback if Offline) */
+function generateStatementPDF(title, periodText, txs, filename) {
+  const balances = computeBalances();
+  const totalOpening = state.accounts.reduce((s, a) => s + (Number(a.openingBalance) || 0), 0);
+  const totalLive = Object.values(balances).reduce((s, v) => s + v, 0);
+
+  let inc = 0, exp = 0, dep = 0;
+  const expCats = {}, incCats = {};
+  txs.forEach(t => {
+    const amt = Number(t.amount) || 0;
+    if (t.type === 'expense') { exp += amt; expCats[t.category] = (expCats[t.category] || 0) + amt; }
+    else if (t.type === 'income') { inc += amt; incCats[t.category] = (incCats[t.category] || 0) + amt; }
+    else if (t.type === 'deposit') { dep += amt; }
+  });
+
+  if (window.jspdf && window.jspdf.jsPDF) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    const p = state.profile;
+
+    // Header Banner
+    doc.setFillColor(6, 78, 59);
+    doc.rect(0, 0, 595, 76, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(18); doc.setFont(undefined, 'bold');
+    doc.text(title, 36, 34);
+    doc.setFontSize(10.5); doc.setFont(undefined, 'normal');
+    doc.text(`Period: ${periodText}`, 36, 52);
+    doc.text(`Generated: ${fmtDate(new Date().toISOString().slice(0,10))}`, 420, 52);
+
+    // Profile line
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(10);
+    doc.text(`Name: ${p.name || '-'}   |   Age: ${p.age || '-'}   |   Class: ${p.className || '-'}   |   Mobile: ${p.mobile || '-'}`, 36, 98);
+
+    // Summary Table
+    doc.autoTable({
+      startY: 112,
+      head: [['Summary Particular', 'Amount']],
+      body: [
+        ['Total Kamai / Money Received (Period)', fmtPdf(inc)],
+        ['Additional Deposits (Period)', fmtPdf(dep)],
+        ['Total Expenses / Kharch (Period)', fmtPdf(exp)],
+        ['Net Period Cashflow (Kamai + Deposits - Kharch)', fmtPdf(inc + dep - exp)],
+        ['Current Total Live Balance (All Accounts)', fmtPdf(totalLive)]
+      ],
+      theme: 'grid',
+      headStyles: { fillColor: [6, 95, 70] },
+      styles: { fontSize: 9.5 },
+      columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } }
+    });
+
+    // Current Account Balances
+    let y = doc.lastAutoTable.finalY + 18;
+    doc.setFontSize(12); doc.setFont(undefined, 'bold');
+    doc.text('Current Bank & Wallet Balances', 36, y);
+    doc.autoTable({
+      startY: y + 8,
+      head: [['Account', 'Type', 'Opening Balance', 'Current Live Balance']],
+      body: state.accounts.map(a => [a.name, a.type, fmtPdf(a.openingBalance), fmtPdf(balances[a.id] || 0)])
+        .concat([['TOTAL', '', fmtPdf(totalOpening), fmtPdf(totalLive)]]),
+      theme: 'striped',
+      headStyles: { fillColor: [30, 64, 175] },
+      styles: { fontSize: 9 },
+      columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right', fontStyle: 'bold' } }
+    });
+
+    // Expense Category Breakdown
+    if (Object.keys(expCats).length) {
+      y = doc.lastAutoTable.finalY + 18;
+      doc.setFontSize(12); doc.setFont(undefined, 'bold');
+      doc.text('Expenses by Category', 36, y);
+      const rows = Object.entries(expCats).sort((a,b) => b[1] - a[1]).map(([c, v]) => [c, fmtPdf(v)]);
+      rows.push(['TOTAL EXPENSES', fmtPdf(exp)]);
+      doc.autoTable({
+        startY: y + 8,
+        head: [['Category', 'Amount']],
+        body: rows,
+        theme: 'grid',
+        headStyles: { fillColor: [185, 28, 28] },
+        styles: { fontSize: 9 },
+        columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } }
+      });
+    }
+
+    // Detailed Transactions
+    y = doc.lastAutoTable.finalY + 18;
+    if (y > 700) { doc.addPage(); y = 40; }
+    doc.setFontSize(12); doc.setFont(undefined, 'bold');
+    doc.text(`Detailed Transactions (${txs.length})`, 36, y);
+    const sorted = [...txs].sort((a,b) => a.date.localeCompare(b.date));
+    doc.autoTable({
+      startY: y + 8,
+      head: [['Date', 'Type', 'Category', 'Account', 'Note', 'Amount']],
+      body: sorted.length ? sorted.map(t => [
+        fmtDate(t.date),
+        t.type.toUpperCase(),
+        t.category,
+        t.type === 'transfer' ? `${getAccountName(t.accountId)} -> ${getAccountName(t.toAccountId)}` : getAccountName(t.accountId),
+        t.note || '-',
+        fmtPdf(t.amount)
+      ]) : [['-', '-', 'No transactions in this period', '-', '-', '-']],
+      theme: 'striped',
+      headStyles: { fillColor: [15, 23, 42] },
+      styles: { fontSize: 8.5 },
+      columnStyles: { 5: { halign: 'right', fontStyle: 'bold' } }
+    });
+
+    doc.save(filename);
+    showToast('PDF download ho gayi: ' + filename);
+  } else {
+    // Offline fallback using browser Print-to-PDF
+    const p = state.profile;
+    const sorted = [...txs].sort((a,b) => a.date.localeCompare(b.date));
+    document.getElementById('printReportArea').innerHTML = `
+      <h2 style="margin-bottom:4px;">${esc(title)}</h2>
+      <p style="margin-bottom:12px;">Period: ${esc(periodText)} | Name: ${esc(p.name)} | Mobile: ${esc(p.mobile)}</p>
+      <p><strong>Kamai:</strong> ${fmt(inc)} | <strong>Deposits:</strong> ${fmt(dep)} | <strong>Kharch:</strong> ${fmt(exp)} | <strong>Live Balance:</strong> ${fmt(totalLive)}</p>
+      <hr style="margin:12px 0;" />
+      <table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;font-size:12px;">
+        <tr><th>Date</th><th>Type</th><th>Category</th><th>Account</th><th>Note</th><th>Amount</th></tr>
+        ${sorted.map(t => `<tr><td>${fmtDate(t.date)}</td><td>${t.type}</td><td>${esc(t.category)}</td><td>${esc(getAccountName(t.accountId))}</td><td>${esc(t.note)}</td><td style="text-align:right;">${fmt(t.amount)}</td></tr>`).join('')}
+      </table>`;
+    window.print();
+  }
+}
+
+function downloadMonthlyPDF(year, mm) {
+  const prefix = `${year}-${mm}`;
+  const mName = MONTHS[parseInt(mm, 10) - 1];
+  const txs = state.transactions.filter(t => t.date && t.date.startsWith(prefix));
+  generateStatementPDF(`Mera Hisab — Monthly Report`, `${mName} ${year}`, txs, `Mera_Hisab_${mName}_${year}.pdf`);
+}
+
+function downloadSelectedMonthPDF() {
+  const mm = document.getElementById('pdfMonth').value;
+  const year = document.getElementById('pdfMonthYear').value;
+  downloadMonthlyPDF(year, mm);
+}
+
+function downloadYearlyPDF(yearArg) {
+  const year = yearArg || document.getElementById('analyticsYear').value || '2026';
+  const txs = state.transactions.filter(t => t.date && t.date.startsWith(year));
+  generateStatementPDF(`Mera Hisab — Yearly Financial Report`, `Full Year ${year}`, txs, `Mera_Hisab_Yearly_${year}.pdf`);
+}
+
+function downloadRangePDF() {
+  const from = document.getElementById('pdfFromDate').value;
+  const to = document.getElementById('pdfToDate').value;
+  if (!from || !to) { showToast('From aur To date select karein'); return; }
+  const txs = state.transactions.filter(t => t.date >= from && t.date <= to);
+  generateStatementPDF(`Mera Hisab — Custom Financial Account`, `${fmtDate(from)} to ${fmtDate(to)}`, txs, `Mera_Hisab_${from}_to_${to}.pdf`);
+}
+
+/* Settings, Accounts, PIN & Backup */
+function renderSettings() {
+  const p = state.profile;
+  document.getElementById('setProfName').value = p.name || '';
+  document.getElementById('setProfAge').value = p.age || '';
+  document.getElementById('setProfClass').value = p.className || '';
+  document.getElementById('setProfMobile').value = p.mobile || '';
+
+  const pinBox = document.getElementById('pinStatusBox');
+  pinBox.innerHTML = state.settings?.pinEnabled
+    ? 'Status: <strong class="text-green">ON (Protected with 4-digit PIN)</strong>'
+    : 'Status: <strong style="color:var(--text-muted);">OFF (No lock set)</strong>';
+
+  const balances = computeBalances();
+  document.getElementById('settingsAccountsTbody').innerHTML = state.accounts.map(a => `
+    <tr>
+      <td><strong>${esc(a.name)}</strong></td>
+      <td>${esc(a.type)}</td>
+      <td class="num">${fmt(a.openingBalance)}</td>
+      <td class="num text-green">${fmt(balances[a.id] || 0)}</td>
+      <td style="text-align:right;">
+        <button class="btn btn-xs btn-outline" onclick="editOpeningBalance('${a.id}')">Edit Opening</button>
+      </td>
+    </tr>`).join('');
+}
+
+function saveProfile() {
+  state.profile.name = document.getElementById('setProfName').value.trim();
+  state.profile.age = document.getElementById('setProfAge').value.trim();
+  state.profile.className = document.getElementById('setProfClass').value.trim();
+  state.profile.mobile = document.getElementById('setProfMobile').value.trim();
+  saveState();
+  renderProfileHeaders();
+  showToast('Profile save ho gaya!');
+}
+
+function openAccountModal() {
+  document.getElementById('newAccName').value = '';
+  document.getElementById('newAccOpening').value = '0';
+  document.getElementById('accountModal').classList.add('open');
+}
+
+function addAccount() {
+  const name = document.getElementById('newAccName').value.trim();
+  const type = document.getElementById('newAccType').value;
+  const opening = parseFloat(document.getElementById('newAccOpening').value) || 0;
+  if (!name) { showToast('Account name likhein'); return; }
+  const colors = ['#0f766e','#4338ca','#b45309','#be123c','#0369a1'];
+  state.accounts.push({
+    id: 'acc_' + Date.now(),
+    name, type, openingBalance: opening,
+    color: colors[state.accounts.length % colors.length]
+  });
+  saveState();
+  closeModal('accountModal');
+  renderAll();
+  showToast('Naya account add ho gaya!');
+}
+
+function editOpeningBalance(id) {
+  const acc = state.accounts.find(a => a.id === id);
+  if (!acc) return;
+  const val = prompt(`${acc.name} ka naya Opening Balance (₹) daalein:`, acc.openingBalance);
+  if (val === null) return;
+  const num = parseFloat(val);
+  if (isNaN(num)) { showToast('Valid number daalein'); return; }
+  acc.openingBalance = num;
+  saveState();
+  renderAll();
+  showToast('Opening balance updated!');
+}
+
+/* PIN Lock Logic */
+function hashPin(pin) { return btoa('mh_salt_' + pin); }
+
+function enablePin() {
+  const p1 = document.getElementById('newPinInput').value.trim();
+  const p2 = document.getElementById('confirmPinInput').value.trim();
+  if (!/^\d{4}$/.test(p1)) { showToast('Sirf 4 digits (0-9) ka PIN daalein'); return; }
+  if (p1 !== p2) { showToast('Dono PIN match nahi kar rahe'); return; }
+  state.settings = { pinEnabled: true, pinHash: hashPin(p1) };
+  saveState();
+  document.getElementById('newPinInput').value = '';
+  document.getElementById('confirmPinInput').value = '';
+  renderSettings();
+  showToast('4-Digit PIN Lock ON ho gaya!');
+}
+
+function disablePin() {
+  if (!state.settings?.pinEnabled) { showToast('PIN pehle se OFF hai'); return; }
+  if (!confirm('PIN lock band karna chahte hain?')) return;
+  state.settings = { pinEnabled: false, pinHash: '' };
+  saveState();
+  renderSettings();
+  showToast('PIN Lock OFF ho gaya');
+}
+
+function lockNow() {
+  if (!state.settings?.pinEnabled) { showToast('Pehle PIN set karein'); return; }
+  pinBuffer = '';
+  updatePinDots();
+  document.getElementById('pinError').textContent = '';
+  document.getElementById('pinOverlay').classList.add('open');
+}
+
+function pinPress(d) {
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += d;
+  updatePinDots();
+  if (pinBuffer.length === 4) {
+    if (hashPin(pinBuffer) === state.settings.pinHash) {
+      document.getElementById('pinOverlay').classList.remove('open');
+      pinBuffer = '';
+      updatePinDots();
+    } else {
+      document.getElementById('pinError').textContent = 'Galat PIN! Dobara try karein.';
+      setTimeout(() => { pinBuffer = ''; updatePinDots(); }, 350);
+    }
+  }
+}
+function pinBack() { pinBuffer = pinBuffer.slice(0, -1); updatePinDots(); }
+function pinClear() { pinBuffer = ''; updatePinDots(); document.getElementById('pinError').textContent = ''; }
+function updatePinDots() {
+  document.querySelectorAll('#pinDots .pin-dot').forEach((dot, i) => dot.classList.toggle('filled', i < pinBuffer.length));
+}
+
+/* Backup & Export */
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `Mera_Hisab_Backup_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  showToast('JSON backup download ho gaya!');
+}
+
+function importJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (!Array.isArray(parsed.accounts) || !Array.isArray(parsed.transactions)) throw new Error('Invalid format');
+      if (!confirm('Is backup file se current data replace ho jayega. Continue karein?')) return;
+      state = parsed;
+      saveState();
+      renderAll();
+      showToast('Backup successfully restore ho gaya!');
+    } catch (err) {
+      showToast('Invalid JSON backup file!');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function exportCSV() {
+  const rows = [['Date','Type','Category','Account','To Account','Amount','Note']];
+  state.transactions.forEach(t => {
+    rows.push([
+      t.date, t.type, t.category,
+      getAccountName(t.accountId),
+      t.toAccountId ? getAccountName(t.toAccountId) : '',
+      t.amount, (t.note || '').replace(/"/g, '""')
+    ]);
+  });
+  const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `Mera_Hisab_Ledger_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  showToast('CSV file download ho gayi!');
+}
+
+function resetToDefaultData() {
+  if (!confirm('Kya aap sara data reset karke original PDF (11 June – 10 Nov 2026) records wapas lana chahte hain?')) return;
+  state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  saveState();
+  renderAll();
+  showToast('Original PDF data restore ho gaya!');
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// Init
+window.addEventListener('DOMContentLoaded', () => {
+  renderAll();
+  if (state.settings && state.settings.pinEnabled && state.settings.pinHash) {
+    document.getElementById('pinOverlay').classList.add('open');
+  }
+});
+</script>
+</body>
+</html>
